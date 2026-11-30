@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>東大・京大 理系 過去問点数管理（25年分）</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --pass-bg: #dcfce7;
+    --pass-text: #166534;
+    --fail-bg: #fee2e2;
+    --fail-text: #991b1b;
+    --warn-bg: #fef9c3;
+    --warn-text: #854d0e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+  .container {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 16px 12px 60px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .header-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    padding: 7px 11px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition: 0.15s;
+  }
+  button:hover { background: #f1f5f9; }
+  button.danger { color: #b91c1c; border-color: #fecaca; }
+  button.danger:hover { background: #fef2f2; }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  }
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    align-items: end;
+  }
+  .field label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  /* iOSでの自動ズーム防止のため16pxに設定 */
+  select, input[type="number"] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 16px;
+    background: #fff;
+    color: var(--text);
+  }
+  select:focus, input[type="number"]:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+  }
+  .ct-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .ct-control input[type="range"] {
+    flex: 1;
+    accent-color: var(--primary);
+    height: 28px;
+  }
+  .ct-control input[type="number"] {
+    width: 78px;
+    text-align: right;
+    font-weight: 700;
+  }
+  .meta-note {
+    margin-top: 10px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .stat-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .stat-value {
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-top: 3px;
+  }
+  .stat-sub {
+    font-size: 0.74rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .subj-bars {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .bar-item { font-size: 0.8rem; }
+  .bar-head { display: flex; justify-content: space-between; margin-bottom: 4px; font-weight: 600; }
+  .bar-track { height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.25s; }
+
+  .filter-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 0.84rem;
+  }
+  .filter-bar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  /* PC・iPad横向き用テーブル */
+  .table-wrap {
+    overflow-x: auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+    min-width: 920px;
+  }
+  thead th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+    text-align: center;
+    padding: 10px 6px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 7px 5px;
+    border-bottom: 1px solid var(--border);
+    text-align: center;
+    vertical-align: middle;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #f8fafc; }
+
+  .year-cell { font-weight: 700; white-space: nowrap; }
+  .year-badge {
+    display: inline-block;
+    font-size: 0.68rem;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #e2e8f0;
+    color: #475569;
+    margin-left: 4px;
+    font-weight: 600;
+  }
+  .score-input {
+    width: 68px;
+    padding: 6px;
+    text-align: right;
+    font-size: 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+  }
+  .score-input.filled {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    font-weight: 600;
+  }
+  .max-hint {
+    display: block;
+    font-size: 0.68rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .num { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .cutoff-btn {
+    background: transparent;
+    border: 1px dashed #cbd5e1;
+    padding: 4px 8px;
+    font-size: 0.84rem;
+    font-variant-numeric: tabular-nums;
+    border-radius: 6px;
+  }
+  .cutoff-btn:hover { background: #f1f5f9; border-color: var(--primary); }
+  .cutoff-empty { color: var(--muted); font-weight: 400; font-size: 0.78rem; }
+
+  .diff-badge {
+    display: inline-block;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.82rem;
+    min-width: 88px;
+    text-align: center;
+  }
+  .diff-pass { background: var(--pass-bg); color: var(--pass-text); }
+  .diff-fail { background: var(--fail-bg); color: var(--fail-text); }
+  .diff-wait { background: #f1f5f9; color: var(--muted); font-weight: 500; }
+  .diff-warn { background: var(--warn-bg); color: var(--warn-text); font-weight: 600; }
+
+  /* スマホ・iPad縦向き用カードリスト */
+  .card-list { display: none; flex-direction: column; gap: 12px; }
+  .year-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-year { font-size: 1.05rem; font-weight: 700; }
+  .card-inputs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .card-input-box label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .card-input-box input {
+    width: 100%;
+    padding: 7px 8px;
+    text-align: right;
+    font-size: 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+  }
+  .card-input-box input.filled {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    font-weight: 600;
+  }
+  .card-summary {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    background: #f8fafc;
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 0.82rem;
+  }
+  .card-sum-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+  }
+  .card-sum-label { color: var(--muted); font-size: 0.76rem; }
+
+  .hidden-file { display: none; }
+
+  /* レスポンシブ切替（768px以下をスマホ・縦画面レイアウトに） */
+  @media (max-width: 768px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .subj-bars { grid-template-columns: repeat(2, 1fr); }
+    .table-wrap { display: none; }
+    .card-list { display: flex; }
+    h1 { font-size: 1.15rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>東大・京大 理系 過去問点数管理</h1>
+    <div class="header-actions">
+      <button id="exportBtn">JSON保存</button>
+      <button id="importBtn">JSON読込</button>
+      <input type="file" id="importFile" class="hidden-file" accept=".json">
+      <button id="resetDeptBtn" class="danger">リセット</button>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="controls-grid">
+      <div class="field">
+        <label for="univSelect">大学</label>
+        <select id="univSelect">
+          <option value="tokyo">東京大学（理系）</option>
+          <option value="kyoto">京都大学（理系）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="deptSelect">科類・学部（学科）</label>
+        <select id="deptSelect"></select>
+      </div>
+      <div class="field">
+        <label for="ctRange">共通テスト想定得点率（%）</label>
+        <div class="ct-control">
+          <input type="range" id="ctRange" min="50" max="100" step="0.5" value="90">
+          <input type="number" inputmode="decimal" id="ctInput" min="0" max="100" step="0.1" value="90">
+          <span>%</span>
+        </div>
+      </div>
+    </div>
+    <div class="meta-note" id="deptNote"></div>
+  </section>
+
+  <section class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">全5科目入力済み</div>
+      <div class="stat-value" id="statCount">0 / 25年</div>
+      <div class="stat-sub" id="statPartial">一部入力: 0年</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">合格最低点 突破</div>
+      <div class="stat-value" id="statPass">-</div>
+      <div class="stat-sub" id="statPassRate">突破率: -</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">最低点との平均差</div>
+      <div class="stat-value" id="statAvgDiff">-</div>
+      <div class="stat-sub">全科目入力＆最低点あり</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">最高 / 最低マージン</div>
+      <div class="stat-value" id="statMinMax">-</div>
+      <div class="stat-sub">合格最低点基準</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="stat-label">科目別 平均得点率（入力済み年度）</div>
+    <div class="subj-bars" id="subjBars"></div>
+  </section>
+
+  <div class="filter-bar">
+    <label><input type="checkbox" id="onlyFilledCheck"> 入力済みの年度のみ表示</label>
+    <div style="color:var(--muted); font-size:0.78rem;">
+      ※「最低点」をタップすると編集できます
+    </div>
+  </div>
+
+  <!-- PC・iPad横向き用 -->
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>年度</th>
+          <th id="thEng">英語</th>
+          <th id="thMath">数学</th>
+          <th id="thJpn">国語</th>
+          <th id="thPhys">物理</th>
+          <th id="thChem">化学</th>
+          <th>二次合計</th>
+          <th>共テ換算</th>
+          <th>総合得点</th>
+          <th>合格最低点</th>
+          <th>最低点との差</th>
+        </tr>
+      </thead>
+      <tbody id="scoreTbody"></tbody>
+    </table>
+  </div>
+
+  <!-- スマホ・iPad縦向き用 -->
+  <div class="card-list" id="cardList"></div>
+</div>
+
+<script>
+const YEARS = Array.from({ length: 25 }, (_, i) => 2026 - i);
+const SUBJS = [
+  { key: "eng", label: "英語" },
+  { key: "math", label: "数学" },
+  { key: "jpn", label: "国語" },
+  { key: "phys", label: "物理" },
+  { key: "chem", label: "化学" }
+];
+
+const DATA = {
+  tokyo: {
+    name: "東京大学",
+    depts: {
+      ri1: {
+        name: "理科一類",
+        note: "配点：共テ110 + 二次440（英120/数120/国80/物60/化60）= 550点満点",
+        scheme: () => ({ ct: 110, eng: 120, math: 120, jpn: 80, phys: 60, chem: 60, total: 550 }),
+        cutoffs: {
+          2026: 303.39, 2025: 321.00, 2024: 326.24, 2023: 314.98, 2022: 303.23,
+          2021: 333.27, 2020: 320.72, 2019: 334.67, 2018: 319.19, 2017: 347.19,
+          2016: 328.46, 2015: 322.96, 2014: 307.36, 2013: 315.73, 2012: 333.91,
+          2011: 325.30, 2010: 306.67, 2009: 323.32, 2008: 314.59, 2007: 310.60,
+          2006: 324.68, 2005: 310.78, 2004: 308.05, 2003: 321.29, 2002: 334.40
+        }
+      },
+      ri2: {
+        name: "理科二類",
+        note: "配点：共テ110 + 二次440（英120/数120/国80/物60/化60）= 550点満点",
+        scheme: () => ({ ct: 110, eng: 120, math: 120, jpn: 80, phys: 60, chem: 60, total: 550 }),
+        cutoffs: {
+          2026: 305.00, 2025: 313.15, 2024: 314.14, 2023: 312.98, 2022: 287.38,
+          2021: 314.23, 2020: 313.02, 2019: 330.38, 2018: 310.97, 2017: 335.37,
+          2016: 314.98, 2015: 311.50, 2014: 309.73, 2013: 302.73, 2012: 317.51,
+          2011: 326.39, 2010: 307.38, 2009: 322.51, 2008: 309.70, 2007: 304.68,
+          2006: 323.11, 2005: 310.56, 2004: 309.40, 2003: 316.78, 2002: 332.45
+        }
+      },
+      ri3: {
+        name: "理科三類",
+        note: "配点：共テ110 + 二次440（英120/数120/国80/物60/化60）= 550点満点",
+        scheme: () => ({ ct: 110, eng: 120, math: 120, jpn: 80, phys: 60, chem: 60, total: 550 }),
+        cutoffs: {
+          2026: 346.09, 2025: 368.67, 2024: 380.48, 2023: 357.67, 2022: 347.51,
+          2021: 375.71, 2020: 385.61, 2019: 385.38, 2018: 392.34, 2017: 407.71,
+          2016: 388.67, 2015: 377.29, 2014: 372.39, 2013: 370.39, 2012: 382.50,
+          2011: 392.83, 2010: 364.29, 2009: 380.21, 2008: 377.86, 2007: 385.69,
+          2006: 394.96, 2005: 381.79, 2004: 384.25, 2003: 383.86, 2002: 399.86
+        }
+      }
+    }
+  },
+  kyoto: {
+    name: "京都大学",
+    depts: {
+      med: {
+        name: "医学部 医学科",
+        note: "現行（2025〜）：共テ275 + 二次1000（英300/数250/国150/物150/化150）= 1275点満点（2016〜24は1250点、〜15は1300点）",
+        scheme: (y) => {
+          if (y >= 2025) return { ct: 275, eng: 300, math: 250, jpn: 150, phys: 150, chem: 150, total: 1275 };
+          if (y >= 2016) return { ct: 250, eng: 300, math: 250, jpn: 150, phys: 150, chem: 150, total: 1250 };
+          return { ct: 250, eng: 300, math: 300, jpn: 150, phys: 150, chem: 150, total: 1300, tag: "旧配点" };
+        },
+        cutoffs: {
+          2026: 876.62, 2025: 942.50, 2024: 844.25, 2023: 935.87, 2022: 916.62,
+          2021: 871.50, 2020: 789.95, 2019: 915.60, 2018: 913.30, 2017: 888.50,
+          2016: 911.30, 2015: 897.65, 2014: 900.90, 2013: 946.85, 2012: 868.80,
+          2011: 920.28, 2010: 900.86
+        }
+      },
+      sci: {
+        name: "理学部",
+        note: "現行（2025〜）：共テ250 + 二次975（英225/数300/国150/物150/化150）= 1225点満点（2013〜24は1200点、〜12は二次650点）",
+        scheme: (y) => {
+          if (y >= 2025) return { ct: 250, eng: 225, math: 300, jpn: 150, phys: 150, chem: 150, total: 1225 };
+          if (y >= 2013) return { ct: 225, eng: 225, math: 300, jpn: 150, phys: 150, chem: 150, total: 1200 };
+          return { ct: 0, eng: 150, math: 200, jpn: 100, phys: 100, chem: 100, total: 650, tag: "共テ0/二次650" };
+        },
+        cutoffs: {
+          2026: 730.25, 2025: 776.12, 2024: 657.25, 2023: 795.75, 2022: 711.87,
+          2021: 704.37, 2020: 629.35, 2019: 749.55, 2018: 740.50, 2017: 702.40,
+          2016: 720.60, 2015: 709.05, 2014: 726.25, 2013: 724.10, 2012: 302.00,
+          2011: 365.00, 2010: 361.00, 2009: 324.00, 2008: 294.00, 2007: 313.00,
+          2006: 366.00, 2005: 346.00, 2004: 356.00, 2003: 388.00, 2002: 328.00
+        }
+      },
+      eng_info: {
+        name: "工学部 情報学科",
+        note: "現行（2025〜）：共テ225 + 二次800（英200/数250/国100/物125/化125）= 1025点満点（〜24は1000点）",
+        scheme: (y) => y >= 2025
+          ? { ct: 225, eng: 200, math: 250, jpn: 100, phys: 125, chem: 125, total: 1025 }
+          : { ct: 200, eng: 200, math: 250, jpn: 100, phys: 125, chem: 125, total: 1000 },
+        cutoffs: { 2026: 645.49 }
+      },
+      eng_phys: {
+        name: "工学部 物理工学科",
+        note: "現行（2025〜）：共テ225 + 二次800（英200/数250/国100/物125/化125）= 1025点満点（〜24は1000点）",
+        scheme: (y) => y >= 2025
+          ? { ct: 225, eng: 200, math: 250, jpn: 100, phys: 125, chem: 125, total: 1025 }
+          : { ct: 200, eng: 200, math: 250, jpn: 100, phys: 125, chem: 125, total: 1000 },
+        cutoffs: { 2026: 615.33 }
+      },
+      eng_ee: {
+        name: "工学部 電気電子工学科",
+        note: "現行（2025〜）：共テ225 + 二次800（英200/数250/国100/物125/化125）= 1025点満点（〜24は1000点）",
+        scheme: (y) => y >= 2025
+          ? { ct: 225, eng: 200, math: 250, jpn: 100, phys: 125, chem: 125, total: 1025 }
+          : { ct: 200, eng: 200, math: 250, jpn: 100, phys: 125, chem: 125, total: 1000 },
+        cutoffs: { 2026: 602.15 }
+      },
+      eng_arch: {
+        name: "工学部 建築学科",
+        note: "現行（2025〜）：共テ225 + 二次800（英200/数250/国100/物125/化125）= 1025点満点（〜24は1000点）",
+        scheme: (y) => y >= 2025
+          ? { ct: 225, eng: 200, math: 250, jpn: 100, phys: 125, chem: 125, total: 1025 }
+          : { ct: 200, eng: 200, math: 250, jpn: 100, phys: 125, chem: 125, total: 1000 },
+        cutoffs: { 2026: 596.32 }
+      },
+      eng_geo: {
+        name: "工学部 地球工学科",
+        note: "現行（2025〜）：共テ225 + 二次800（英200/数250/国100/物125/化125）= 1025点満点（〜24は1000点）",
+        scheme: (y) => y >= 2025
+          ? { ct: 225, eng: 200, math: 250, jpn: 100, phys: 125, chem: 125, total: 1025 }
+          : { ct: 200, eng: 200, math: 250, jpn: 100, phys: 125, chem: 125, total: 1000 },
+        cutoffs: { 2026: 581.20, 2025: 636.90 }
+      },
+      eng_chem: {
+        name: "工学部 理工化学科",
+        note: "現行（2025〜）：共テ225 + 二次800（英200/数250/国100/物125/化125）= 1025点満点（〜24は1000点）",
+        scheme: (y) => y >= 2025
+          ? { ct: 225, eng: 200, math: 250, jpn: 100, phys: 125, chem: 125, total: 1025 }
+          : { ct: 200, eng: 200, math: 250, jpn: 100, phys: 125, chem: 125, total: 1000 },
+        cutoffs: { 2026: 581.15, 2024: 527.78 }
+      },
+      agr: {
+        name: "農学部",
+        note: "配点：共テ350 + 二次700（英200/数200/国100/物100/化100）= 1050点満点",
+        scheme: () => ({ ct: 350, eng: 200, math: 200, jpn: 100, phys: 100, chem: 100, total: 1050 }),
+        cutoffs: {
+          2026: 629.98, 2025: 661.55, 2024: 612.33, 2023: 679.78, 2022: 644.53,
+          2021: 608.53, 2020: 593.96, 2019: 667.70, 2018: 668.05, 2017: 629.90,
+          2016: 658.46, 2015: 644.71, 2014: 631.13, 2013: 634.58, 2012: 592.46,
+          2011: 648.35, 2010: 620.23, 2009: 601.95, 2008: 586.40, 2007: 571.48,
+          2006: 649.33
+        }
+      },
+      pharm: {
+        name: "薬学部",
+        note: "現行（2025〜）：共テ220 + 二次700（英200/数200/国100/物100/化100）= 920点満点（2018〜24は950点）",
+        scheme: (y) => y >= 2025
+          ? { ct: 220, eng: 200, math: 200, jpn: 100, phys: 100, chem: 100, total: 920 }
+          : { ct: 250, eng: 200, math: 200, jpn: 100, phys: 100, chem: 100, total: 950 },
+        cutoffs: {
+          2026: 512.06, 2025: 551.23, 2024: 511.62, 2023: 626.58, 2022: 578.00,
+          2021: 534.66, 2020: 503.96, 2019: 599.88, 2018: 619.41
+        }
+      },
+      ihs_sci: {
+        name: "総合人間学部（理系）",
+        note: "現行（2025〜）：共テ125 + 二次700（英200/数200/国100/物100/化100）= 825点満点（〜24は800点）",
+        scheme: (y) => y >= 2025
+          ? { ct: 125, eng: 200, math: 200, jpn: 100, phys: 100, chem: 100, total: 825 }
+          : { ct: 100, eng: 200, math: 200, jpn: 100, phys: 100, chem: 100, total: 800 },
+        cutoffs: {
+          2026: 454.00, 2025: 487.80, 2024: 447.00, 2023: 485.50, 2022: 476.00,
+          2021: 438.50, 2020: 413.00, 2019: 467.50, 2018: 496.50, 2017: 433.00,
+          2016: 433.50, 2015: 402.50, 2014: 428.50, 2013: 409.50, 2012: 377.75,
+          2011: 417.25, 2010: 401.00, 2009: 390.50, 2008: 366.75, 2007: 388.75,
+          2006: 472.25
+        }
+      },
+      med_hs: {
+        name: "医学部 人間健康科学科",
+        note: "現行（2025〜）：共テ275 + 二次750（英200/数200/国150/物100/化100）= 1025点満点（2017〜24は1000点）",
+        scheme: (y) => y >= 2025
+          ? { ct: 275, eng: 200, math: 200, jpn: 150, phys: 100, chem: 100, total: 1025 }
+          : { ct: 250, eng: 200, math: 200, jpn: 150, phys: 100, chem: 100, total: 1000 },
+        cutoffs: {
+          2026: 518.50, 2025: 568.33, 2024: 481.12, 2023: 562.33, 2022: 518.28,
+          2021: 502.83, 2020: 481.65, 2019: 559.15, 2018: 549.18, 2017: 517.16
+        }
+      }
+    }
+  }
+};
+
+const STORAGE_KEY = "kakomon_score_tracker_v2";
+let state = {
+  univ: "kyoto",
+  dept: "med",
+  ctRate: 90,
+  onlyFilled: false,
+  scores: {},
+  customCutoffs: {}
+};
+
+function emptyRow() { return { eng: "", math: "", jpn: "", phys: "", chem: "" }; }
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state = { ...state, ...JSON.parse(raw) };
+  } catch (e) { console.error(e); }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function currentKey() { return `${state.univ}:${state.dept}`; }
+function getDeptObj() { return DATA[state.univ].depts[state.dept]; }
+
+function getScoreRow(year) {
+  const saved = state.scores[currentKey()] && state.scores[currentKey()][year];
+  return saved ? { ...emptyRow(), ...saved } : emptyRow();
+}
+
+function setScoreCell(year, subj, val) {
+  const key = currentKey();
+  if (!state.scores[key]) state.scores[key] = {};
+  if (!state.scores[key][year]) state.scores[key][year] = emptyRow();
+  state.scores[key][year][subj] = val;
+  saveState();
+}
+
+function getCutoff(year) {
+  const key = currentKey();
+  if (state.customCutoffs[key] && state.customCutoffs[key][year] !== undefined) {
+    return state.customCutoffs[key][year];
+  }
+  const base = getDeptObj().cutoffs[year];
+  return base !== undefined ? base : null;
+}
+
+function setCustomCutoff(year, val) {
+  const key = currentKey();
+  if (!state.customCutoffs[key]) state.customCutoffs[key] = {};
+  if (val === null) delete state.customCutoffs[key][year];
+  else state.customCutoffs[key][year] = val;
+  saveState();
+}
+
+function editCutoffPrompt(year, sc, cutoff) {
+  const deptObj = getDeptObj();
+  const ans = prompt(
+    `${year}年度 ${deptObj.name} の合格最低点（満点:${sc.total}）を入力してください。\n空欄にすると初期値に戻ります。`,
+    cutoff !== null ? String(cutoff) : ""
+  );
+  if (ans === null) return;
+  const trimmed = ans.trim();
+  if (trimmed === "") setCustomCutoff(year, null);
+  else {
+    const num = Number(trimmed);
+    if (!Number.isNaN(num) && num >= 0) setCustomCutoff(year, num);
+  }
+  renderAll();
+}
+
+const univSelect = document.getElementById("univSelect");
+const deptSelect = document.getElementById("deptSelect");
+const ctRange = document.getElementById("ctRange");
+const ctInput = document.getElementById("ctInput");
+const deptNote = document.getElementById("deptNote");
+const onlyFilledCheck = document.getElementById("onlyFilledCheck");
+const scoreTbody = document.getElementById("scoreTbody");
+const cardList = document.getElementById("cardList");
+
+function populateDepts() {
+  const depts = DATA[state.univ].depts;
+  deptSelect.innerHTML = "";
+  Object.entries(depts).forEach(([k, v]) => {
+    const opt = document.createElement("option");
+    opt.value = k;
+    opt.textContent = v.name;
+    deptSelect.appendChild(opt);
+  });
+  if (!depts[state.dept]) state.dept = Object.keys(depts)[0];
+  deptSelect.value = state.dept;
+}
+
+function fmt(num, digits = 2) { return Number(num).toFixed(digits); }
+
+function makeDiffBadge(isFull, filledSubjs, cutoff, diff) {
+  const badge = document.createElement("span");
+  if (!isFull) {
+    badge.className = "diff-badge diff-wait";
+    badge.textContent = filledSubjs > 0 ? `残り${SUBJS.length - filledSubjs}科目` : "未入力";
+  } else if (cutoff === null) {
+    badge.className = "diff-badge diff-warn";
+    badge.textContent = "最低点未登録";
+  } else if (diff >= 0) {
+    badge.className = "diff-badge diff-pass";
+    badge.textContent = `+${fmt(diff, 2)} 突破`;
+  } else {
+    badge.className = "diff-badge diff-fail";
+    badge.textContent = `${fmt(diff, 2)} 不足`;
+  }
+  return badge;
+}
+
+function renderAll() {
+  univSelect.value = state.univ;
+  populateDepts();
+  ctRange.value = state.ctRate;
+  ctInput.value = state.ctRate;
+  onlyFilledCheck.checked = state.onlyFilled;
+
+  const deptObj = getDeptObj();
+  deptNote.textContent = deptObj.note;
+
+  const latest = deptObj.scheme(2026);
+  document.getElementById("thEng").textContent = `英語 (${latest.eng})`;
+  document.getElementById("thMath").textContent = `数学 (${latest.math})`;
+  document.getElementById("thJpn").textContent = `国語 (${latest.jpn})`;
+  document.getElementById("thPhys").textContent = `物理 (${latest.phys})`;
+  document.getElementById("thChem").textContent = `化学 (${latest.chem})`;
+
+  scoreTbody.innerHTML = "";
+  cardList.innerHTML = "";
+
+  let fullCount = 0, partialCount = 0, passCount = 0, judgedCount = 0;
+  let diffs = [];
+  const subjStats = {};
+  SUBJS.forEach((s) => subjStats[s.key] = { sum: 0, maxSum: 0, n: 0, label: s.label });
+
+  YEARS.forEach((year) => {
+    const sc = deptObj.scheme(year);
+    const row = getScoreRow(year);
+    const cutoff = getCutoff(year);
+
+    const vals = {};
+    SUBJS.forEach((s) => vals[s.key] = row[s.key] === "" ? null : Number(row[s.key]));
+    const filledSubjs = Object.values(vals).filter((v) => v !== null && !Number.isNaN(v)).length;
+    const isFull = filledSubjs === SUBJS.length;
+
+    if (isFull) fullCount++;
+    else if (filledSubjs > 0) partialCount++;
+
+    SUBJS.forEach((s) => {
+      const v = vals[s.key];
+      if (v !== null && !Number.isNaN(v)) {
+        subjStats[s.key].sum += v;
+        subjStats[s.key].maxSum += sc[s.key];
+        subjStats[s.key].n++;
+      }
+    });
+
+    const secSum = filledSubjs > 0 ? SUBJS.reduce((acc, s) => acc + (vals[s.key] || 0), 0) : null;
+    const ctScore = (sc.ct * state.ctRate) / 100;
+    const totalScore = isFull ? secSum + ctScore : null;
+    const diff = isFull && cutoff !== null ? totalScore - cutoff : null;
+
+    if (diff !== null) {
+      judgedCount++;
+      diffs.push(diff);
+      if (diff >= 0) passCount++;
+    }
+
+    if (state.onlyFilled && filledSubjs === 0) return;
+
+    // --- 1. PC・横向き用テーブル行 ---
+    const tr = document.createElement("tr");
+    const tdYear = document.createElement("td");
+    tdYear.className = "year-cell";
+    tdYear.innerHTML = `${year}` + (sc.tag ? `<span class="year-badge">${sc.tag}</span>` : "");
+    tr.appendChild(tdYear);
+
+    SUBJS.forEach((s) => {
+      const td = document.createElement("td");
+      const inp = document.createElement("input");
+      inp.type = "number";
+      inp.inputMode = "decimal";
+      inp.step = "0.5";
+      inp.min = "0";
+      inp.max = sc[s.key];
+      inp.placeholder = "-";
+      inp.className = "score-input" + (row[s.key] !== "" ? " filled" : "");
+      inp.value = row[s.key];
+      inp.addEventListener("change", (e) => {
+        const v = e.target.value.trim();
+        setScoreCell(year, s.key, v === "" ? "" : Math.min(sc[s.key], Math.max(0, Number(v))));
+        renderAll();
+      });
+      td.appendChild(inp);
+      if (sc[s.key] !== latest[s.key]) {
+        const hint = document.createElement("span");
+        hint.className = "max-hint";
+        hint.textContent = `/${sc[s.key]}`;
+        td.appendChild(hint);
+      }
+      tr.appendChild(td);
+    });
+
+    const tdSec = document.createElement("td");
+    tdSec.className = "num";
+    tdSec.textContent = secSum !== null ? fmt(secSum, 1) : "-";
+    tr.appendChild(tdSec);
+
+    const tdCt = document.createElement("td");
+    tdCt.className = "num";
+    tdCt.innerHTML = `${fmt(ctScore, 2)}<span class="max-hint">/${sc.ct}</span>`;
+    tr.appendChild(tdCt);
+
+    const tdTot = document.createElement("td");
+    tdTot.className = "num";
+    tdTot.innerHTML = totalScore !== null ? `${fmt(totalScore, 2)}<span class="max-hint">/${sc.total}</span>` : `<span style="color:var(--muted)">-</span>`;
+    tr.appendChild(tdTot);
+
+    const tdCut = document.createElement("td");
+    const btn = document.createElement("button");
+    btn.className = "cutoff-btn" + (cutoff === null ? " cutoff-empty" : "");
+    btn.textContent = cutoff !== null ? fmt(cutoff, 2) : "未登録";
+    btn.addEventListener("click", () => editCutoffPrompt(year, sc, cutoff));
+    tdCut.appendChild(btn);
+    tr.appendChild(tdCut);
+
+    const tdDiff = document.createElement("td");
+    tdDiff.appendChild(makeDiffBadge(isFull, filledSubjs, cutoff, diff));
+    tr.appendChild(tdDiff);
+    scoreTbody.appendChild(tr);
+
+    // --- 2. スマホ・縦向き用カード ---
+    const card = document.createElement("div");
+    card.className = "year-card";
+
+    const head = document.createElement("div");
+    head.className = "card-head";
+    const yTitle = document.createElement("div");
+    yTitle.className = "card-year";
+    yTitle.innerHTML = `${year}年度` + (sc.tag ? `<span class="year-badge">${sc.tag}</span>` : "");
+    head.appendChild(yTitle);
+    head.appendChild(makeDiffBadge(isFull, filledSubjs, cutoff, diff));
+    card.appendChild(head);
+
+    const inputsGrid = document.createElement("div");
+    inputsGrid.className = "card-inputs";
+    SUBJS.forEach((s) => {
+      const box = document.createElement("div");
+      box.className = "card-input-box";
+      const lbl = document.createElement("label");
+      lbl.innerHTML = `<span>${s.label}</span><span>/${sc[s.key]}</span>`;
+      const inp = document.createElement("input");
+      inp.type = "number";
+      inp.inputMode = "decimal";
+      inp.step = "0.5";
+      inp.min = "0";
+      inp.max = sc[s.key];
+      inp.placeholder = "-";
+      inp.className = row[s.key] !== "" ? "filled" : "";
+      inp.value = row[s.key];
+      inp.addEventListener("change", (e) => {
+        const v = e.target.value.trim();
+        setScoreCell(year, s.key, v === "" ? "" : Math.min(sc[s.key], Math.max(0, Number(v))));
+        renderAll();
+      });
+      box.appendChild(lbl);
+      box.appendChild(inp);
+      inputsGrid.appendChild(box);
+    });
+    card.appendChild(inputsGrid);
+
+    const sumBox = document.createElement("div");
+    sumBox.className = "card-summary";
+    sumBox.innerHTML = `
+      <div class="card-sum-item"><span class="card-sum-label">二次合計</span><span class="num">${secSum !== null ? fmt(secSum, 1) : "-"}</span></div>
+      <div class="card-sum-item"><span class="card-sum-label">共テ換算</span><span class="num">${fmt(ctScore, 1)} / ${sc.ct}</span></div>
+      <div class="card-sum-item"><span class="card-sum-label">総合得点</span><span class="num">${totalScore !== null ? fmt(totalScore, 2) : "-"} / ${sc.total}</span></div>
+    `;
+    const cutItem = document.createElement("div");
+    cutItem.className = "card-sum-item";
+    const cutLbl = document.createElement("span");
+    cutLbl.className = "card-sum-label";
+    cutLbl.textContent = "最低点";
+    const cutBtn = document.createElement("button");
+    cutBtn.className = "cutoff-btn" + (cutoff === null ? " cutoff-empty" : "");
+    cutBtn.textContent = cutoff !== null ? fmt(cutoff, 2) : "未登録";
+    cutBtn.addEventListener("click", () => editCutoffPrompt(year, sc, cutoff));
+    cutItem.appendChild(cutLbl);
+    cutItem.appendChild(cutBtn);
+    sumBox.appendChild(cutItem);
+    card.appendChild(sumBox);
+
+    cardList.appendChild(card);
+  });
+
+  // サマリー更新
+  document.getElementById("statCount").textContent = `${fullCount} / 25年`;
+  document.getElementById("statPartial").textContent = `一部入力: ${partialCount}年`;
+
+  if (judgedCount > 0) {
+    document.getElementById("statPass").textContent = `${passCount} / ${judgedCount}年`;
+    document.getElementById("statPassRate").textContent = `突破率: ${fmt((passCount / judgedCount) * 100, 1)}%`;
+    const avg = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+    const avgEl = document.getElementById("statAvgDiff");
+    avgEl.textContent = `${avg >= 0 ? "+" : ""}${fmt(avg, 2)} 点`;
+    avgEl.style.color = avg >= 0 ? "var(--pass-text)" : "var(--fail-text)";
+    const mx = Math.max(...diffs), mn = Math.min(...diffs);
+    document.getElementById("statMinMax").textContent = `${mx >= 0 ? "+" : ""}${fmt(mx, 1)} / ${mn >= 0 ? "+" : ""}${fmt(mn, 1)}`;
+  } else {
+    document.getElementById("statPass").textContent = "-";
+    document.getElementById("statPassRate").textContent = "突破率: -";
+    const avgEl = document.getElementById("statAvgDiff");
+    avgEl.textContent = "-";
+    avgEl.style.color = "var(--text)";
+    document.getElementById("statMinMax").textContent = "-";
+  }
+
+  // 科目別平均バー
+  const subjBars = document.getElementById("subjBars");
+  subjBars.innerHTML = "";
+  Object.values(subjStats).forEach((st) => {
+    const pct = st.maxSum > 0 ? (st.sum / st.maxSum) * 100 : 0;
+    const div = document.createElement("div");
+    div.className = "bar-item";
+    div.innerHTML = `
+      <div class="bar-head"><span>${st.label} (${st.n}年)</span><span>${st.n > 0 ? fmt(pct, 1) + "%" : "-"}</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+    `;
+    subjBars.appendChild(div);
+  });
+}
+
+univSelect.addEventListener("change", () => {
+  state.univ = univSelect.value;
+  state.dept = Object.keys(DATA[state.univ].depts)[0];
+  saveState();
+  renderAll();
+});
+
+deptSelect.addEventListener("change", () => {
+  state.dept = deptSelect.value;
+  saveState();
+  renderAll();
+});
+
+function updateCtRate(val) {
+  state.ctRate = Math.min(100, Math.max(0, Number(val) || 0));
+  saveState();
+  renderAll();
+}
+ctRange.addEventListener("input", (e) => updateCtRate(e.target.value));
+ctInput.addEventListener("change", (e) => updateCtRate(e.target.value));
+
+onlyFilledCheck.addEventListener("change", () => {
+  state.onlyFilled = onlyFilledCheck.checked;
+  saveState();
+  renderAll();
+});
+
+document.getElementById("resetDeptBtn").addEventListener("click", () => {
+  if (!confirm(`${DATA[state.univ].name} ${getDeptObj().name} の入力点数をすべて消去しますか？`)) return;
+  delete state.scores[currentKey()];
+  saveState();
+  renderAll();
+});
+
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `kakomon-scores-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+});
+
+const importFile = document.getElementById("importFile");
+document.getElementById("importBtn").addEventListener("click", () => importFile.click());
+importFile.addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (parsed && typeof parsed.scores === "object") {
+        state = { ...state, ...parsed };
+        saveState();
+        renderAll();
+        alert("データを読み込みました。");
+      } else alert("形式が正しくありません。");
+    } catch { alert("JSONの読み込みに失敗しました。"); }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
+});
+
+loadState();
+renderAll();
+</script>
+</body>
+</html>
